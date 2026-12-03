@@ -171,7 +171,8 @@ def observe_spectrum(instrument, texp, input_wv, input_spec, airmass=None,
     c = 3.0e17   # nm/sec
     input_photons = input_spec / (h * c / input_wv)
     objspec = np.interp(instrument.waves, input_wv, input_photons)
-    src = objspec * magellan.Atel * texp * (instrument.waves) / instrument.R * \
+    # objspec is photons/cm2/s/A, so the resolution-element width must be in Angstrom: (waves[nm]*10)/R.
+    src = objspec * magellan.Atel * texp * (instrument.waves * 10.0) / instrument.R * \
         instrument.throughput * tel_throughput * atm      # point: e- from FULL source; extended: e-/arcsec2
 
     # Detector noise variance in ONE fibre (read + dark over the fibre's pixel profile).

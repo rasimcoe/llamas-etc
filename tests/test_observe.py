@@ -95,6 +95,27 @@ def test_moon_color_grayer_near_moon():
     assert (near[0] / near[1]) < (far[0] / far[1])       # colour is greyer close to the moon
 
 
+def test_absolute_source_counts():
+    # Regression: source counts must match a hand calculation with f_lambda per Angstrom and an
+    # Angstrom-wide resolution element (an nm/A mix-up once made them 10x too low).
+    import telescope as tel
+    g, _, _ = _setup()
+    wv = np.linspace(300.0, 1100.0, 2000)                 # nm
+    fl = np.full_like(wv, 1.0e-17)                        # erg/cm2/s/A, flat
+    texp, am = 1000.0, 1.0
+    c, _ = observe.observe_spectrum(g, texp, wv, fl, airmass=am, seeing=0.0, aperture='single')
+    mag = tel.Telescope()
+    ke = np.genfromtxt('COATINGS/lco_extinction.txt', usecols=[0, 1], names=['w', 'k'])
+    atm = 10.0 ** (-0.4 * np.interp(g.waves, ke['w'], ke['k'], left=ke['k'][0], right=ke['k'][-1]) * am)
+    tt = np.ones_like(g.waves) if getattr(g, 'throughput_mode', 'theoretical') == 'measured' \
+        else mag.throughput(g.waves)
+    phot = 1.0e-17 / (6.6e-27 * 3.0e17 / g.waves)         # photons/cm2/s/A
+    dlam_A = g.waves * 10.0 / g.R                         # resolution element [A]
+    hand = phot * mag.Atel * texp * dlam_A * g.throughput * tt * atm
+    ok = np.isfinite(c) & np.isfinite(hand) & (hand > 0)
+    assert np.allclose(c[ok] / hand[ok], 1.0, rtol=1e-3)
+
+
 if __name__ == '__main__':
     fns = [v for k, v in sorted(globals().items()) if k.startswith('test_')]
     for fn in fns:
